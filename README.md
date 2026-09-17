@@ -70,6 +70,8 @@ Releases are provided per hardware and resolution:
 
 * `openosd-x_breakoutboard_sd.hex` …… Standard-resolution version for breakout boards
 * `openosd-x_breakoutboard_hd.hex` …… High-resolution version for breakout boards
+* `openosd-x_rtc76401_sd.hex` …… Standard-resolution version for RTC76401 PA hardware
+* `openosd-x_rtc76401_hd.hex` …… High-resolution version for RTC76401 PA hardware
 
 ---
 

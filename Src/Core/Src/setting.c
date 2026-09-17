@@ -6,14 +6,18 @@
 #include "flash.h"
 #include "mspvtx.h"
 #include "setting.h"
+#include "target.h"
 
+#ifndef VREF_INIT_MV
+#define VREF_INIT_MV 1800
+#endif
 
 const openosdx_setting_t openosdx_setting_default = {
         1,              // version
         27,             // channel
         2,              // powerIndex
         1,              // videoFormat
-        1800,           // vref_init
+        VREF_INIT_MV,   // vref_init
         0x3c5e,          // magic
         0,              // pad1
         0               // pad2    

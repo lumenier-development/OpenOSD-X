@@ -15,7 +15,7 @@ jobs:
     strategy:
       matrix:
         resolution: [sd, hd]
-        target: [breakoutboard,novtx]
+        target: [breakoutboard,rtc76401,novtx]
 
     steps:
       - uses: actions/checkout@v4

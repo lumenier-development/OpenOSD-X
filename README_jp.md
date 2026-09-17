@@ -67,6 +67,8 @@ FC経由(SerialPassthrough)またはUSB-Serial(FTDI)でファームウェアア�
 
 * `openosd-x_breakoutboard_sd.hex` …… breakoutboard 用 通常解像度版
 * `openosd-x_breakoutboard_hd.hex` …… breakoutboard 用 高解像度版
+* `openosd-x_rtc76401_sd.hex` …… RTC76401 PA 搭載ハードウェア用 通常解像度版
+* `openosd-x_rtc76401_hd.hex` …… RTC76401 PA 搭載ハードウェア用 高解像度版
 
 ---
 ## フォントアップデート
