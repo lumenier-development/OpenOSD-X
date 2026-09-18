@@ -15,7 +15,6 @@
 #define PLL_STABLE_TIME_MS      500
 #define POWER_STABLE_TIME_MS    100
 #define ADC_CONV_TIME_MS        10         // ms
-
 typedef enum {
     VTX_STATE_INIT = 0,
     VTX_STATE_INIT_RTC6705,
@@ -55,6 +54,8 @@ int32_t vpd_error;
 uint16_t vpd_save_count = 0;
 uint16_t vtx_freq = 0;
 uint32_t next_state_timer = 0;
+uint8_t freq_write_retry = 0;
+uint8_t stby_count = 0;
 uint32_t temperature = 0;
 VTX_STATE vtx_state = VTX_STATE_INIT;
 
@@ -140,8 +141,21 @@ void setVtx_vpd(uint16_t freq, uint16_t vpd)
     if (vtx_freq != freq){
         vtx_freq = freq;
         rtc6705PowerAmpOff();
-        initRtc6705();
-        vtx_state = VTX_STATE_INIT_RTC6705;
+        if (vtx_state == VTX_STATE_INIT){
+            initRtc6705();                       // first time only: reset + power-on calibration (several seconds on RTC6705A)
+            vtx_state = VTX_STATE_INIT_RTC6705;
+        }else if (vtx_state == VTX_STATE_INIT_RTC6705){
+            // Still waiting for the chip's power-on calibration: INIT_RTC6705 will program vtx_freq
+            // once standby is confirmed. Writing now would be reverted when calibration ends.
+        }else{
+            // Already running: do not reset the chip (that restarts its long calibration and drops
+            // register writes). Program the synthesizer directly and let PLL_STABLE verify/retry it.
+            rtc6705WriteFrequency(vtx_freq);
+            freq_write_retry = 0;
+            stby_count = 0;
+            next_state_timer = HAL_GetTick();
+            vtx_state = VTX_STATE_PLL_STABLE;
+        }
         renew = true;
     }
     if (target_vpd_normal != vpd){
@@ -277,16 +291,32 @@ void procVtx(void)
         case VTX_STATE_INIT:
             break;
         case VTX_STATE_INIT_RTC6705:
-            if (initRtc6705check()){
+            if (initRtc6705check() && ++stby_count >= 5){   // require 5 consecutive standby reads
                 rtc6705PowerAmpOff();
                 rtc6705WriteFrequency(vtx_freq);
+                freq_write_retry = 0;
                 next_state_timer = now;
                 vtx_state = VTX_STATE_PLL_STABLE;
                 DEBUG_PRINTF("vtx_state:VTX_STATE_PLL_STABLE");
+            }else if (!initRtc6705check()){
+                stby_count = 0;
             }
             break;
         case VTX_STATE_PLL_STABLE:
             if ( (now - next_state_timer) >= PLL_STABLE_TIME_MS ){
+                if (!initRtc6705check()){
+                    // chip is (re)calibrating: a register readback now is not final, wait another period
+                    next_state_timer = now;
+                    break;
+                }
+                if (!rtc6705VerifyFrequency(vtx_freq) && freq_write_retry < 40){
+                    // write was lost (chip still calibrating): program again and wait another settle period
+                    freq_write_retry++;
+                    DEBUG_PRINTF("freq write lost, retry %d", freq_write_retry);
+                    rtc6705WriteFrequency(vtx_freq);
+                    next_state_timer = now;
+                    break;
+                }
                 rtc6705PowerAmpOn();
                 vref = setting()->vref_init;
                 LL_DAC_ConvertData12RightAligned(DAC1, LL_DAC_CHANNEL_2, (uint32_t)(0xfff*vref)/3300);

@@ -70,6 +70,23 @@ void rtc6705PowerAmpOff(void)
     rtc6705writeRegister(PredriverandPAControlRegister, 0);
 }
 
+uint32_t rtc6705FrequencyRegValue(uint16_t newFreq)
+{
+    uint32_t freq = newFreq * 1000U;
+    freq /= 40;
+    return (freq % 64) | ((freq / 64) << 7);
+}
+
+/* The RTC6705A ignores register writes while it is (re)calibrating after a reset,
+ * so a frequency write issued right after entering standby can be silently lost and the
+ * synthesizer stays at its 5865 MHz default. Read back Synthesizer Register B to check. */
+bool rtc6705VerifyFrequency(uint16_t newFreq)
+{
+    uint32_t rx = 0;
+    rtc6705readRegister(SynthesizerRegisterB, &rx);
+    return (rx & 0xFFFFF) == rtc6705FrequencyRegValue(newFreq);
+}
+
 void rtc6705WriteFrequency(uint16_t newFreq)
 {
     uint32_t freq = newFreq * 1000U;
@@ -77,7 +94,9 @@ void rtc6705WriteFrequency(uint16_t newFreq)
     uint32_t SYN_RF_N_REG = freq / 64;
     uint32_t SYN_RF_A_REG = freq % 64;
 
-    rtc6705writeRegister(SynthesizerRegisterA, SYNTH_REG_A_DEFAULT);      // reset
+    // Do not rewrite Synthesizer Register A here: on the RTC6705A that write restarts the chip's
+    // calibration (STATE=PWRON_CAL for seconds) and Register B reverts to the 5865 MHz default.
+    // R=400 is already the power-on default, so only the N/A register needs programming.
     rtc6705writeRegister(SynthesizerRegisterB, SYN_RF_A_REG | (SYN_RF_N_REG << 7));
 }
 

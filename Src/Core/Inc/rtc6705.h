@@ -29,6 +29,9 @@ uint32_t initRtc6705check(void);
 void rtc6705PowerAmpOn(void);
 void rtc6705PowerAmpOff(void);
 void rtc6705WriteFrequency(uint16_t newFreq);
+#include <stdbool.h>
+uint32_t rtc6705FrequencyRegValue(uint16_t newFreq);
+bool rtc6705VerifyFrequency(uint16_t newFreq);
 #if 0
 void rtc6705spiPinSetup(void);
 void rtc6705writeRegister(uint32_t data);
