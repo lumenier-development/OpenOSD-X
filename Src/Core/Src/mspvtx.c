@@ -56,6 +56,7 @@ typedef enum
     CHECK_BANDS,
     /** @brief After table correction, set safe default values on the FC. */
     SET_DEFAULTS,
+    ANNOUNCE_CONFIG,     // table already matched: re-send current settings so the FC marks the MSP VTX ready
     /** @brief Request the FC to write the corrected table to its EEPROM. */
     SEND_EEPROM_WRITE,
     /** @brief After initialization, monitor for setting changes from the FC (normal operation). */
@@ -67,6 +68,7 @@ char* mspStaetString[] = {
     "CHECK_POWER_LEVELS",
     "CHECK_BANDS",
     "SET_DEFAULTS",
+    "ANNOUNCE_CONFIG",
     "SEND_EEPROM_WRITE",
     "MONITORING",
 };
@@ -258,6 +260,21 @@ void queryVtxTablePowerLevel(uint8_t idx)
 /**
  * @brief Sets the default band/channel/power on the FC.
  */
+/**
+ * @brief Re-sends the FC's own current VTX settings. Betaflight only flags an MSP VTX as
+ *        'ready' once it has received MSP_SET_VTX_CONFIG on the VTX port, so this is needed
+ *        even when the table already matched and nothing has to change.
+ */
+void announceCurrentConfig(void)
+{
+    uint8_t payload[4];
+    payload[0] = setting()->channel & 0xFF;
+    payload[1] = (setting()->channel >> 8) & 0xFF;
+    payload[2] = setting()->powerIndex + 1;
+    payload[3] = pitMode;
+    msp_send_reply(MSP_SET_VTX_CONFIG, payload, sizeof(payload), MSP_V2);
+}
+
 void setDefaultBandChannelPower()
 {
     uint8_t payload[4];
@@ -406,7 +423,7 @@ void mspvtx_VtxTableBand(uint8_t *packet)
                 mspState = SET_DEFAULTS; // If table was modified, set defaults.
                 DEBUG_PRINTF("mspState:%s", mspStaetString[(uint8_t)mspState]);
             } else {
-                mspState = MONITORING; // Otherwise, move to monitoring mode.
+                mspState = (setting()->channel < getFreqTableSize()) ? ANNOUNCE_CONFIG : SET_DEFAULTS; // nothing to change: just announce (or fall back to defaults if the FC config was invalid)
                 DEBUG_PRINTF("mspState:%s", mspStaetString[(uint8_t)mspState]);
             }
         }
@@ -464,6 +481,10 @@ void mspvtx_Ack(uint16_t function)
         mspState = SEND_EEPROM_WRITE;
         DEBUG_PRINTF("mspState:%s", mspStaetString[(uint8_t)mspState]);
     }
+    else if (function == MSP_SET_VTX_CONFIG && mspState == ANNOUNCE_CONFIG) {
+        mspState = MONITORING;
+        DEBUG_PRINTF("mspState:%s", mspStaetString[(uint8_t)mspState]);
+    }
     else if (function == MSP_EEPROM_WRITE) {
         mspState = MONITORING;
         DEBUG_PRINTF("mspState:%s", mspStaetString[(uint8_t)mspState]);
@@ -519,6 +540,10 @@ void mspUpdate(void)
             setting()->powerIndex = VTX_DEFAULT_POWER_INDEX - 1;
             setting()->channel = VTX_DEFAULT_BAND_CHAN_INDEX;
             setVtx(channelFreqTable[setting()->channel], saPowerLevelsLut[setting()->powerIndex]);
+            break;
+
+        case ANNOUNCE_CONFIG:
+            announceCurrentConfig();
             break;
 
         case SEND_EEPROM_WRITE:
