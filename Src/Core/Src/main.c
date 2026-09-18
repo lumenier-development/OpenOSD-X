@@ -434,6 +434,11 @@ void osd_dma(DETECT_SYNC detect_sync)
 
 
 
+const char *getVideoStateStr(void) { return state_str[state]; }
+int32_t getVideoLineLast(void) { return video_line_last; }
+uint32_t getSyncCount(void) { return sync_count; }
+const char *getVideoFormatStr(void) { return VIDEO_FORMAT_STR; }
+
 void sync_proc(void)
 {
  static uint32_t state_time = 0;

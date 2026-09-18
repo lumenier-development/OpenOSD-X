@@ -50,6 +50,7 @@ uint16_t vpd = 0;
 uint16_t vpd_max = 0;
 uint16_t vpd_min = UINT16_MAX;
 int32_t vref = 0;
+int32_t vref_forced = -1;   // >=0: hold the VREF DAC here and pause the VPD loop (dev/calibration)
 int32_t vpd_error;
 uint16_t vpd_save_count = 0;
 uint16_t vtx_freq = 0;
@@ -213,6 +214,11 @@ uint16_t getVref(void)
     return vref;
 }
 
+void setVrefForce(int32_t mv)
+{
+    vref_forced = mv;
+}
+
 void vrefUpdate(void)
 {
     LL_ADC_ClearFlag_EOC(ADC2);
@@ -241,6 +247,10 @@ void vrefUpdate(void)
         vpd_save_count = 100;
         vref -= 10;
 	    //debuglogVtx();
+    }
+    if (vref_forced >= 0){
+        vref = vref_forced;      // forced by CLI: hold DAC, never save as vref_init
+        vpd_save_count = 0;
     }
     vref = (vref < 0) ? 0: vref;
     vref = (vref > VREF_MAX_MV) ? VREF_MAX_MV: vref;

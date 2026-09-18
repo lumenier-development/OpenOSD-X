@@ -10,5 +10,6 @@ uint16_t getVtxFreq(void);
 uint16_t getVpdTarget(void);
 uint16_t getVpd(void);
 uint16_t getVref(void);
+void setVrefForce(int32_t mv);
 
 #endif

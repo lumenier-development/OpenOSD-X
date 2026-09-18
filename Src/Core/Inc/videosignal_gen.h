@@ -3,6 +3,8 @@
 
 void videosignal_gen_start(void);
 void videosignal_gen_stop(void);
+#include <stdbool.h>
+bool videosignal_gen_running(void);
 
 
 #endif

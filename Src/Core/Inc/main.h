@@ -148,6 +148,10 @@ void Error_Handler(void);
 /* USER CODE BEGIN EFP */
 void osd_enable(uint8_t en);
 void intHsyncFallEdge(void);
+const char *getVideoStateStr(void);
+int32_t getVideoLineLast(void);
+uint32_t getSyncCount(void);
+const char *getVideoFormatStr(void);
 
 /* USER CODE END EFP */
 

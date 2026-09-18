@@ -7,6 +7,10 @@
 #include "main.h"
 #include "uart_dma.h"
 #include "vtx.h"
+#include "temp.h"
+#include "rtc6705.h"
+#include "videosignal_gen.h"
+#include "setting.h"
 #include "cli.h"
 
 
@@ -90,7 +94,8 @@ static void cliStatus(const char *cmdName, char *cmdline)
 {
     UNUSED(cmdName);
     UNUSED(cmdline);
-    cliPrintf("version x.xx.xx\r\n");
+    cliPrintf("freq:%d vpd:%d target:%d vref:%d temp:%ld\r\n",
+        getVtxFreq(), getVpd(), getVpdTarget(), getVref(), (long)getTemp());
 }
 
 static void cliVtxtest(const char *cmdName, char *cmdline)
@@ -134,10 +139,80 @@ static void cliRebootDfu(const char *cmdName, char *cmdline)
 }
 
 
+static void cliVrefSet(const char *cmdName, char *cmdline)
+{
+    UNUSED(cmdName);
+
+    int mv;
+    if (sscanf(cmdline, "%d", &mv) == 1){
+        setVrefForce(mv);
+        cliPrintf("vref_force:%d\r\n", mv);
+    }else{
+        cliPrintf("ERROR\r\n");
+    }
+}
+
+
+static void cliRtcWrite(const char *cmdName, char *cmdline)
+{
+    UNUSED(cmdName);
+
+    unsigned int addr, val;
+    if (sscanf(cmdline, "%x %x", &addr, &val) == 2 && addr < 16){
+        rtc6705writeRegister((uint8_t)addr, (uint32_t)val);
+        cliPrintf("rtc_write %x %05x\r\n", addr, val);
+    }else{
+        cliPrintf("ERROR\r\n");
+    }
+}
+
+static void cliRtcRead(const char *cmdName, char *cmdline)
+{
+    UNUSED(cmdName);
+
+    unsigned int addr; uint32_t val = 0;
+    if (sscanf(cmdline, "%x", &addr) == 1 && addr < 16){
+        rtc6705readRegister((uint8_t)addr, &val);
+        cliPrintf("rtc_read %x %05lx\r\n", addr, (unsigned long)val);
+    }else{
+        cliPrintf("ERROR\r\n");
+    }
+}
+
+
+static void cliVideo(const char *cmdName, char *cmdline)
+{
+    UNUSED(cmdName); UNUSED(cmdline);
+    cliPrintf("video state:%s gen:%d lines:%ld fmt:%s sync_count:%lu\r\n",
+        getVideoStateStr(), (int)videosignal_gen_running(), (long)getVideoLineLast(), getVideoFormatStr(), (unsigned long)getSyncCount());
+}
+
+
+static void cliVideoFmt(const char *cmdName, char *cmdline)
+{
+    UNUSED(cmdName);
+
+    int fmt;
+    if (sscanf(cmdline, "%d", &fmt) == 1 && (fmt == 0 || fmt == 1)){
+        setting()->videoFormat = (uint16_t)fmt;
+        videosignal_gen_stop();
+        osd_enable(1);                 // back to LOST: generator restarts with the new format after 1 s
+        cliPrintf("video_fmt:%s\r\n", fmt ? "PAL" : "NTSC");
+    }else{
+        cliPrintf("ERROR\r\n");
+    }
+}
+
+
 static void cliHelp(const char *cmdName, char *cmdline);
 const clicmd_t cmdTable[] = {
     CLI_COMMAND_DEF("status", "show status", NULL, cliStatus),
     CLI_COMMAND_DEF("vtx_set", "set vtx params", "<freq-MHz> <vpd-mV>", cliVtxtest),
+    CLI_COMMAND_DEF("vref_set", "force vref DAC (loop paused), -1 to release", "<mV|-1>", cliVrefSet),
+    CLI_COMMAND_DEF("rtc_write", "write RTC6705 register", "<addr-hex> <value-hex20>", cliRtcWrite),
+    CLI_COMMAND_DEF("rtc_read", "read RTC6705 register", "<addr-hex>", cliRtcRead),
+    CLI_COMMAND_DEF("video", "show video sync state", "", cliVideo),
+    CLI_COMMAND_DEF("video_fmt", "set generator format", "<0:NTSC/1:PAL>", cliVideoFmt),
     CLI_COMMAND_DEF("osd_en", "osd enable", "<0:off/1:on>", cliOsdEnable),
     CLI_COMMAND_DEF("reboot_dfu", "reboot and dfu", "", cliRebootDfu),
     CLI_COMMAND_DEF("help", "display command help", "[search string]", cliHelp)

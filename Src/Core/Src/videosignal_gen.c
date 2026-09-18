@@ -747,8 +747,12 @@ void dmaComp2ht(DMA_HandleTypeDef *_hdma)
 }
 
 
+static bool videosignal_gen_running_flag = false;
+bool videosignal_gen_running(void) { return videosignal_gen_running_flag; }
+
 void videosignal_gen_start(void)
 {
+    videosignal_gen_running_flag = true;
     video_gen_line = (setting()->videoFormat == VIDEO_PAL) ?  VIDEO_GEN_LINE_PAL : VIDEO_GEN_LINE_NTSC;;
 
     videoGenBLK(&videoBuff[0], video_gen_line/2, 0);
@@ -789,6 +793,7 @@ void videosignal_gen_start(void)
 
 void videosignal_gen_stop(void)
 {
+    videosignal_gen_running_flag = false;
     LL_TIM_DisableCounter(TIM4);
     LL_DAC_SetTriggerSource(DAC3, LL_DAC_CHANNEL_1, LL_DAC_TRIG_SOFTWARE);
 
