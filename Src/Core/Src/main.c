@@ -32,6 +32,7 @@
 #include "log.h"
 #include "rtc6705.h"
 #include "vtx.h"
+#include "target.h"
 #include "temp.h"
 #include "uart_dma.h"
 #include "videosignal_gen.h"
@@ -1609,6 +1610,15 @@ static void MX_GPIO_Init(void)
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
   HAL_GPIO_Init(GPIOC, &GPIO_InitStruct);
 /* USER CODE BEGIN MX_GPIO_Init_2 */
+#ifdef PA_EN_Pin
+  /* PA enable: hold the PA off until the VTX loop releases it */
+  HAL_GPIO_WritePin(PA_EN_GPIO_Port, PA_EN_Pin, PA_EN_ACTIVE_HIGH ? GPIO_PIN_RESET : GPIO_PIN_SET);
+  GPIO_InitStruct.Pin = PA_EN_Pin;
+  GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+  GPIO_InitStruct.Pull = GPIO_NOPULL;
+  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+  HAL_GPIO_Init(PA_EN_GPIO_Port, &GPIO_InitStruct);
+#endif
 /* USER CODE END MX_GPIO_Init_2 */
 }
 

@@ -1,5 +1,6 @@
 #ifndef __VTX_H
 #define __VTX_H
+#include <stdbool.h>
 
 void setVtx_vpd(uint16_t freq, uint16_t vpd);
 void setVtx(uint16_t freq, uint8_t dB);
@@ -11,5 +12,8 @@ uint16_t getVpdTarget(void);
 uint16_t getVpd(void);
 uint16_t getVref(void);
 void setVrefForce(int32_t mv);
+void setPaForce(int32_t on);    // -1 auto, 0 force off, 1 force on (dev/calibration)
+bool getPaEnabled(void);
+uint8_t getVcoCalRetry(void);
 
 #endif

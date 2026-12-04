@@ -87,6 +87,18 @@ bool rtc6705VerifyFrequency(uint16_t newFreq)
     return (rx & 0xFFFFF) == rtc6705FrequencyRegValue(newFreq);
 }
 
+/* Register 3 (RF VCO / DFC control) holds the VCO fine-tune code the chip finds during calibration in its
+ * low 6 bits (EX_CAP). Its reset default is 0x1f. On the RTC6705A some power-ups finish with that default
+ * still in place: the PLL then does not hold the VCO and the carrier free-runs off channel (no picture on
+ * any channel, meter readings wander by up to 9 dB with the code). A completed calibration in the 5.6-6.0
+ * GHz band leaves codes around 6-22, so the default value means "not calibrated". */
+bool rtc6705VcoCalibrated(void)
+{
+    uint32_t rx = 0;
+    rtc6705readRegister(RFVCODFCControlRegister, &rx);
+    return (rx & 0x3f) != 0x1f;
+}
+
 void rtc6705WriteFrequency(uint16_t newFreq)
 {
     uint32_t freq = newFreq * 1000U;

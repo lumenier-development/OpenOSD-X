@@ -94,8 +94,8 @@ static void cliStatus(const char *cmdName, char *cmdline)
 {
     UNUSED(cmdName);
     UNUSED(cmdline);
-    cliPrintf("freq:%d vpd:%d target:%d vref:%d temp:%ld\r\n",
-        getVtxFreq(), getVpd(), getVpdTarget(), getVref(), (long)getTemp());
+    cliPrintf("freq:%d vpd:%d target:%d vref:%d pa:%d temp:%ld cal_rst:%d\r\n",
+        getVtxFreq(), getVpd(), getVpdTarget(), getVref(), (int)getPaEnabled(), (long)getTemp(), (int)getVcoCalRetry());
 }
 
 static void cliVtxtest(const char *cmdName, char *cmdline)
@@ -147,6 +147,20 @@ static void cliVrefSet(const char *cmdName, char *cmdline)
     if (sscanf(cmdline, "%d", &mv) == 1){
         setVrefForce(mv);
         cliPrintf("vref_force:%d\r\n", mv);
+    }else{
+        cliPrintf("ERROR\r\n");
+    }
+}
+
+
+static void cliPaEnable(const char *cmdName, char *cmdline)
+{
+    UNUSED(cmdName);
+
+    int on;
+    if (sscanf(cmdline, "%d", &on) == 1 && on >= -1 && on <= 1){
+        setPaForce(on);
+        cliPrintf("pa_force:%d\r\n", on);
     }else{
         cliPrintf("ERROR\r\n");
     }
@@ -208,7 +222,8 @@ static void cliHelp(const char *cmdName, char *cmdline);
 const clicmd_t cmdTable[] = {
     CLI_COMMAND_DEF("status", "show status", NULL, cliStatus),
     CLI_COMMAND_DEF("vtx_set", "set vtx params", "<freq-MHz> <vpd-mV>", cliVtxtest),
-    CLI_COMMAND_DEF("vref_set", "force vref DAC (loop paused), -1 to release", "<mV|-1>", cliVrefSet),
+    CLI_COMMAND_DEF("vref_set", "force drive DAC (loop paused), -1 to release", "<mV|-1>", cliVrefSet),
+    CLI_COMMAND_DEF("pa_en", "force PA enable, -1 for automatic", "<0|1|-1>", cliPaEnable),
     CLI_COMMAND_DEF("rtc_write", "write RTC6705 register", "<addr-hex> <value-hex20>", cliRtcWrite),
     CLI_COMMAND_DEF("rtc_read", "read RTC6705 register", "<addr-hex>", cliRtcRead),
     CLI_COMMAND_DEF("video", "show video sync state", "", cliVideo),

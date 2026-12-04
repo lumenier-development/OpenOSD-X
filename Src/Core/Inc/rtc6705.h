@@ -32,6 +32,7 @@ void rtc6705WriteFrequency(uint16_t newFreq);
 #include <stdbool.h>
 uint32_t rtc6705FrequencyRegValue(uint16_t newFreq);
 bool rtc6705VerifyFrequency(uint16_t newFreq);
+bool rtc6705VcoCalibrated(void);
 void rtc6705writeRegister(uint8_t addr, uint32_t data);
 void rtc6705readRegister(uint8_t addr, uint32_t *data);
 #if 0

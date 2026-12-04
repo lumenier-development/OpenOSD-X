@@ -51,11 +51,20 @@ uint16_t vpd_max = 0;
 uint16_t vpd_min = UINT16_MAX;
 int32_t vref = 0;
 int32_t vref_forced = -1;   // >=0: hold the VREF DAC here and pause the VPD loop (dev/calibration)
+#ifdef DEV_MODE
+int32_t pa_forced = 0;      // dev build boots with the PA held off: 'pa_en -1' releases it to automatic
+#else
+int32_t pa_forced = -1;     // -1: automatic, 0/1: PA enable forced by CLI (dev/calibration)
+#endif
+bool pa_enabled = false;
 int32_t vpd_error;
 uint16_t vpd_save_count = 0;
 uint16_t vtx_freq = 0;
 uint32_t next_state_timer = 0;
 uint8_t freq_write_retry = 0;
+uint8_t vco_cal_retry = 0;    // RTC6705A resets issued because register 3 still held the uncalibrated default
+uint32_t init_wait_timer = 0; // when INIT_RTC6705 started waiting for standby
+#define RTC6705_CAL_TIMEOUT_MS 12000  // RTC6705A power-on calibration takes a few seconds; stuck in state 3 for longer = reset it
 uint8_t stby_count = 0;
 uint32_t temperature = 0;
 VTX_STATE vtx_state = VTX_STATE_INIT;
@@ -65,6 +74,8 @@ const volatile vpd_table_t adj_vpdtable;
 
 
 
+
+static void paEnableWrite(bool on);
 
 void initVtx(void)
 {
@@ -82,6 +93,7 @@ void initVtx(void)
 
     vtx_state = VTX_STATE_INIT;
     HAL_DAC_Start(&hdac1, DAC_CHANNEL_2);
+    paEnableWrite(false);
     rtc6705PowerAmpOff();
     initRtc6705();
 }
@@ -144,6 +156,8 @@ void setVtx_vpd(uint16_t freq, uint16_t vpd)
         rtc6705PowerAmpOff();
         if (vtx_state == VTX_STATE_INIT){
             initRtc6705();                       // first time only: reset + power-on calibration (several seconds on RTC6705A)
+            vco_cal_retry = 0;
+            init_wait_timer = HAL_GetTick();
             vtx_state = VTX_STATE_INIT_RTC6705;
         }else if (vtx_state == VTX_STATE_INIT_RTC6705){
             // Still waiting for the chip's power-on calibration: INIT_RTC6705 will program vtx_freq
@@ -153,6 +167,7 @@ void setVtx_vpd(uint16_t freq, uint16_t vpd)
             // register writes). Program the synthesizer directly and let PLL_STABLE verify/retry it.
             rtc6705WriteFrequency(vtx_freq);
             freq_write_retry = 0;
+            vco_cal_retry = 0;
             stby_count = 0;
             next_state_timer = HAL_GetTick();
             vtx_state = VTX_STATE_PLL_STABLE;
@@ -219,6 +234,30 @@ void setVrefForce(int32_t mv)
     vref_forced = mv;
 }
 
+static void paEnableWrite(bool on)
+{
+#ifdef PA_EN_Pin
+    GPIO_PinState level = (on == (PA_EN_ACTIVE_HIGH != 0)) ? GPIO_PIN_SET : GPIO_PIN_RESET;
+    HAL_GPIO_WritePin(PA_EN_GPIO_Port, PA_EN_Pin, level);
+#endif
+    pa_enabled = on;
+}
+
+void setPaForce(int32_t on)
+{
+    pa_forced = on;
+}
+
+bool getPaEnabled(void)
+{
+    return pa_enabled;
+}
+
+uint8_t getVcoCalRetry(void)
+{
+    return vco_cal_retry;
+}
+
 void vrefUpdate(void)
 {
     LL_ADC_ClearFlag_EOC(ADC2);
@@ -231,6 +270,28 @@ void vrefUpdate(void)
     }
 
     vpd_error = (int32_t)vpd - target_vpd;
+#ifdef PA_EN_Pin
+    /* PA enable is a GPIO on this board: on for any non-zero power request while the temperature is safe.
+     * While the PA is off the detector reads nothing, so park the drive instead of integrating on it. */
+    bool pa_on = (target_vpd_normal != 0 && temperature < TEMP_DANGER_DEG);
+    if (pa_forced >= 0){
+        pa_on = (pa_forced != 0);
+    }
+    paEnableWrite(pa_on);
+    if (!pa_on){
+        vref = setting()->vref_init;
+        vpd_save_count = 0;
+    }else
+#endif
+#ifdef PA_VREF_SWITCH
+    /* VREF is a bias enable on this PA (off <= 0.4 V, on 2.8-3.3 V), not a power control: stepping it against the
+     * detector parks the PA on its turn-on edge where it delivers almost nothing. Drive it as a switch instead:
+     * any non-zero power request -> VREF_MAX_MV, a zero request (0 / RCE levels) or danger temperature -> 0.
+     * The detector keeps running for telemetry. */
+    vref = (target_vpd_normal == 0 || temperature >= TEMP_DANGER_DEG) ? 0 : VREF_MAX_MV;
+    vpd_save_count = 0;
+#else
+    {
     if (vpd_error < -100){
         DEBUG_PRINTF("vpd_error %d", vpd_error);
         vpd_save_count = 100;
@@ -248,6 +309,8 @@ void vrefUpdate(void)
         vref -= 10;
 	    //debuglogVtx();
     }
+    }
+#endif
     if (vref_forced >= 0){
         vref = vref_forced;      // forced by CLI: hold DAC, never save as vref_init
         vpd_save_count = 0;
@@ -310,6 +373,14 @@ void procVtx(void)
                 DEBUG_PRINTF("vtx_state:VTX_STATE_PLL_STABLE");
             }else if (!initRtc6705check()){
                 stby_count = 0;
+                if ((now - init_wait_timer) >= RTC6705_CAL_TIMEOUT_MS){
+                    // Seen on the RTC6705A after a supply dip: STATE stays at 3 (VCO cal) indefinitely and the
+                    // chip never reaches standby. A State-register reset gets it going again within ~2 s.
+                    DEBUG_PRINTF("rtc6705 stuck in calibration, reset");
+                    initRtc6705();
+                    init_wait_timer = now;
+                    if (vco_cal_retry < 3){ vco_cal_retry++; }
+                }
             }
             break;
         case VTX_STATE_PLL_STABLE:
@@ -325,6 +396,17 @@ void procVtx(void)
                     DEBUG_PRINTF("freq write lost, retry %d", freq_write_retry);
                     rtc6705WriteFrequency(vtx_freq);
                     next_state_timer = now;
+                    break;
+                }
+                if (!rtc6705VcoCalibrated() && vco_cal_retry < 3){
+                    // VCO fine-tune code is still the reset default: the chip never finished calibrating and
+                    // would transmit off channel. Reset it and go through the power-on calibration again.
+                    vco_cal_retry++;
+                    DEBUG_PRINTF("vco not calibrated, reset %d", vco_cal_retry);
+                    initRtc6705();
+                    stby_count = 0;
+                    init_wait_timer = now;
+                    vtx_state = VTX_STATE_INIT_RTC6705;
                     break;
                 }
                 rtc6705PowerAmpOn();
