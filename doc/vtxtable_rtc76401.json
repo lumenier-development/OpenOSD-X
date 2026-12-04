@@ -1,0 +1,124 @@
+{
+    "description": "OpenOSD-X rtc76401 target: RTC6705A + RichWave RTC76401 2.5 W PA. Power values are dBm targets for the PA detector loop (RTC76401 datasheet: Psat +34 dBm, OP1dB +32 dBm). Matches the table the OSD firmware pushes to the FC at boot.",
+    "version": "1.0",
+    "vtx_table": {
+        "bands_list": [
+            {
+                "name": "BAND_A",
+                "letter": "A",
+                "is_factory_band": false,
+                "frequencies": [
+                    5865,
+                    5845,
+                    5825,
+                    5805,
+                    5785,
+                    5765,
+                    5745,
+                    5725
+                ]
+            },
+            {
+                "name": "BAND_B",
+                "letter": "B",
+                "is_factory_band": false,
+                "frequencies": [
+                    5733,
+                    5752,
+                    5771,
+                    5790,
+                    5809,
+                    5828,
+                    5847,
+                    5866
+                ]
+            },
+            {
+                "name": "BAND_E",
+                "letter": "E",
+                "is_factory_band": false,
+                "frequencies": [
+                    5705,
+                    5685,
+                    5665,
+                    5645,
+                    5885,
+                    5905,
+                    5925,
+                    5945
+                ]
+            },
+            {
+                "name": "FATSHARK",
+                "letter": "F",
+                "is_factory_band": false,
+                "frequencies": [
+                    5740,
+                    5760,
+                    5780,
+                    5800,
+                    5820,
+                    5840,
+                    5860,
+                    5880
+                ]
+            },
+            {
+                "name": "RACE",
+                "letter": "R",
+                "is_factory_band": false,
+                "frequencies": [
+                    5658,
+                    5695,
+                    5732,
+                    5769,
+                    5806,
+                    5843,
+                    5880,
+                    5917
+                ]
+            },
+            {
+                "name": "RACE_LOW",
+                "letter": "L",
+                "is_factory_band": false,
+                "frequencies": [
+                    5333,
+                    5373,
+                    5413,
+                    5453,
+                    5493,
+                    5533,
+                    5573,
+                    5613
+                ]
+            }
+        ],
+        "powerlevels_list": [
+            {
+                "value": 1,
+                "label": "0  "
+            },
+            {
+                "value": 2,
+                "label": "RCE"
+            },
+            {
+                "value": 14,
+                "label": "25 "
+            },
+            {
+                "value": 20,
+                "label": "100"
+            },
+            {
+                "value": 26,
+                "label": "400"
+            },
+            {
+                "value": 30,
+                "label": "1W "
+            }
+        ]
+    }
+}

@@ -3,17 +3,6 @@
 Firmware for an STM32G431KB analog OSD + 5.8 GHz VTX (RTC6705 modulator + external PA) that
 talks to Betaflight over MSP (DisplayPort OSD + MSP VTX). C, STM32 HAL/LL, CMake + Ninja.
 
-## Layout
-
-- `Src/Core/Src/` application: `main.c` (video sync state machine, canvas, main loop), `videosignal_gen.c`
-  (internal PAL/NTSC generator used when no camera), `msp.c` (MSP parser / DisplayPort), `mspvtx.c`
-  (VTX table handshake with the FC, MSP master side), `vtx.c` (PA closed loop: VREF DAC vs VPD detector ADC),
-  `rtc6705.c` (SPI driver), `setting.c` (flash-persisted settings), `target.c` (per-target VPD table and power levels),
-  `cli.c` (DEV_MODE-only serial CLI).
-- `Src/Core/Inc/target.h` per-target constants (`TARGET_BREAKOUTBOARD`, `TARGET_RTC76401`, `TARGET_NOVTX`).
-- `scripts/` PC tools: `flashOpenOSD-X.py` (flash over Betaflight serial passthrough), `SerialPassthrough.py`, `string2hex.py`.
-- `doc/` reference schematics (PDF). Flash memory map and setup steps are in `README.md`.
-
 ## Build
 
 ```
